@@ -1,0 +1,155 @@
+<section class="dashboard">
+  <header class="page-head">
+    <div>
+      <h1 class="display">Tổng quan</h1>
+      <p class="lede">Tình hình thư viện hôm nay, {{ today }}.</p>
+    </div>
+    <a class="btn btn-primary" routerLink="/admin/books">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+        <path d="M12 5v14M5 12h14" />
+      </svg>
+      Quản lý sách
+    </a>
+  </header>
+
+  <section class="ledger" aria-label="Chỉ số thư viện">
+    @for (item of stats; track item.label) {
+      <article class="ledger-item">
+        <p class="ledger-label">{{ item.label }}</p>
+        <p class="ledger-value display" [class.critical]="item.tone === 'alert'">{{ item.value }}</p>
+        <p class="ledger-note" [class.critical]="item.tone === 'alert'">{{ item.note }}</p>
+      </article>
+    }
+  </section>
+
+  <div class="content-grid">
+    <section class="panel chart-panel">
+      <header class="panel-head">
+        <div>
+          <h2>Lượt mượn trong tuần</h2>
+          <p>Số phiếu mượn ghi nhận theo ngày</p>
+        </div>
+        <span class="period">7 ngày gần nhất</span>
+      </header>
+
+      <div class="chart" role="img" [attr.aria-label]="chartLabel">
+        @for (bar of weekly; track bar.iso) {
+          <div class="bar-col" [attr.title]="bar.full + ': ' + bar.value + ' phiếu'">
+            <span class="bar-value">{{ bar.value }}</span>
+            <div class="bar-track">
+              <div class="bar" [class.peak]="bar.value === peak && bar.value > 0" [style.height.%]="bar.height"></div>
+            </div>
+            <span class="bar-day">{{ bar.day }}</span>
+          </div>
+        }
+      </div>
+    </section>
+
+    <section class="panel quick-panel">
+      <header class="panel-head">
+        <div>
+          <h2>Truy cập nhanh</h2>
+          <p>Các chức năng thường dùng</p>
+        </div>
+      </header>
+
+      <div class="quick-list">
+        <a routerLink="/admin/books">
+          <span class="quick-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 5.5h5.5A2.5 2.5 0 0 1 12 8v11a2 2 0 0 0-2-2H4Z" />
+              <path d="M20 5.5h-5.5A2.5 2.5 0 0 0 12 8v11a2 2 0 0 1 2-2h6Z" />
+            </svg>
+          </span>
+          <span class="quick-text">
+            <strong>Quản lý sách</strong>
+            <small>Thêm, xem và cập nhật kho sách</small>
+          </span>
+          <svg class="quick-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m9 6 6 6-6 6" />
+          </svg>
+        </a>
+
+        <a routerLink="/admin/readers">
+          <span class="quick-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="9" cy="8.5" r="3.2" />
+              <path d="M3.5 19.5c.5-3 2.8-4.7 5.5-4.7s5 1.7 5.5 4.7" />
+              <path d="M16 5.6a3 3 0 0 1 0 5.8M17.5 14.9c1.6.6 2.7 2 3 4.1" />
+            </svg>
+          </span>
+          <span class="quick-text">
+            <strong>Quản lý độc giả</strong>
+            <small>Hồ sơ, thẻ thư viện và sách đang mượn</small>
+          </span>
+          <svg class="quick-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m9 6 6 6-6 6" />
+          </svg>
+        </a>
+
+        <a routerLink="/admin/borrowings">
+          <span class="quick-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 8h14l-3.2-3.2M20 16H6l3.2 3.2" />
+            </svg>
+          </span>
+          <span class="quick-text">
+            <strong>Quản lý mượn trả</strong>
+            <small>Phiếu mượn, gia hạn và quá hạn</small>
+          </span>
+          <svg class="quick-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m9 6 6 6-6 6" />
+          </svg>
+        </a>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel table-panel">
+    <header class="panel-head">
+      <div>
+        <h2>Giao dịch gần đây</h2>
+        <p>Những phiếu mượn trả mới nhất</p>
+      </div>
+      <a class="text-link" routerLink="/admin/borrowings">
+        Xem tất cả
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 12h14M13 6l6 6-6 6" />
+        </svg>
+      </a>
+    </header>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Độc giả</th>
+            <th>Tên sách</th>
+            <th>Ngày mượn</th>
+            <th>Hạn trả</th>
+            <th>Trạng thái</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of recent; track item.id) {
+            <tr>
+              <td class="reader">{{ item.reader }}</td>
+              <td>{{ item.book }}</td>
+              <td>{{ item.date }}</td>
+              <td>{{ item.due }}</td>
+              <td>
+                <span class="status" [class.danger]="item.tone === 'danger'" [class.neutral]="item.tone === 'neutral'">
+                  <i aria-hidden="true"></i>{{ item.status }}
+                </span>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="5" class="empty-row">Chưa có giao dịch mượn trả nào.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+</section>

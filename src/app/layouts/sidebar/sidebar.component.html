@@ -1,0 +1,65 @@
+<aside class="sidebar">
+  <a class="brand" routerLink="/admin/dashboard" (click)="navigate.emit()" aria-label="BookSpace — Tổng quan">
+    <span class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 6.5C10.6 5.4 8.7 4.8 6.5 4.8H4v13h2.5c2.2 0 4.1.6 5.5 1.7 1.4-1.1 3.3-1.7 5.5-1.7H20v-13h-2.5c-2.2 0-4.1.6-5.5 1.7Z" />
+        <path d="M12 6.5v13" />
+      </svg>
+    </span>
+    <span class="brand-name">BookSpace</span>
+  </a>
+
+  <nav class="nav" aria-label="Điều hướng chính">
+    <a routerLink="/admin/dashboard" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" (click)="navigate.emit()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="4" y="4" width="6.5" height="6.5" rx="1.2" />
+        <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.2" />
+        <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.2" />
+        <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.2" />
+      </svg>
+      Tổng quan
+    </a>
+    <a routerLink="/admin/books" routerLinkActive="active" (click)="navigate.emit()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 5.5h5.5A2.5 2.5 0 0 1 12 8v11a2 2 0 0 0-2-2H4Z" />
+        <path d="M20 5.5h-5.5A2.5 2.5 0 0 0 12 8v11a2 2 0 0 1 2-2h6Z" />
+      </svg>
+      Quản lý sách
+    </a>
+    <a routerLink="/admin/readers" routerLinkActive="active" (click)="navigate.emit()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="9" cy="8.5" r="3.2" />
+        <path d="M3.5 19.5c.5-3 2.8-4.7 5.5-4.7s5 1.7 5.5 4.7" />
+        <path d="M16 5.6a3 3 0 0 1 0 5.8M17.5 14.9c1.6.6 2.7 2 3 4.1" />
+      </svg>
+      Quản lý độc giả
+    </a>
+    <a routerLink="/admin/borrowings" routerLinkActive="active" (click)="navigate.emit()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 8h14l-3.2-3.2M20 16H6l3.2 3.2" />
+      </svg>
+      Quản lý mượn trả
+    </a>
+    <a routerLink="/admin/accounts" routerLinkActive="active" (click)="navigate.emit()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 3.5 5 6.3v5.2c0 4.2 2.8 7.5 7 9 4.2-1.5 7-4.8 7-9V6.3Z" />
+        <path d="m9.2 12 2 2 3.6-3.8" />
+      </svg>
+      Tài khoản
+    </a>
+  </nav>
+
+  <div class="side-foot">
+    <div class="help">
+      <strong>Cần hỗ trợ?</strong>
+      <p>Liên hệ quản trị viên nếu bạn gặp sự cố khi sử dụng hệ thống.</p>
+    </div>
+    <button class="logout" type="button" (click)="logout()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M10 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2H10" />
+        <path d="M15 8l4 4-4 4M19 12H9.5" />
+      </svg>
+      Đăng xuất
+    </button>
+  </div>
+</aside>

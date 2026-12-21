@@ -1,0 +1,61 @@
+:host {
+  display: block;
+}
+
+.shell {
+  min-height: 100vh;
+}
+
+.shell-main {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-width: 0;
+  margin-left: var(--sidebar-w);
+}
+
+.shell-content {
+  flex: 1;
+  padding: 34px 36px 44px;
+}
+
+.page-container {
+  width: 100%;
+  max-width: 1160px;
+  margin: 0 auto;
+}
+
+.shell-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 18px 36px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  padding: 0;
+  border: 0;
+  background: rgba(25, 27, 24, 0.4);
+  cursor: default;
+}
+
+@media (max-width: 960px) {
+  .shell-main {
+    margin-left: 0;
+  }
+
+  .shell-content {
+    padding: 24px 18px 34px;
+  }
+
+  .shell-footer {
+    padding: 16px 18px;
+  }
+}

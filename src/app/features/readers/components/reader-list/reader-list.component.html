@@ -1,0 +1,294 @@
+<section class="stack">
+  <header class="page-head">
+    <div>
+      <h1 class="display">Quản lý độc giả</h1>
+      <p class="lede">Hồ sơ, thẻ thư viện và số sách đang mượn của từng độc giả.</p>
+    </div>
+    <button class="btn btn-primary" type="button" (click)="openCreate()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+        <path d="M12 5v14M5 12h14" />
+      </svg>
+      Thêm độc giả
+    </button>
+  </header>
+
+  @if (notice) {
+    <div class="notice" role="alert">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="8.5" />
+        <path d="M12 8v5M12 16h.01" />
+      </svg>
+      <span class="d-flex align-items-center flex-grow-1">{{ notice }}</span>
+      <button type="button" class="icon-btn notice-close" (click)="dismissNotice()" aria-label="Đóng thông báo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+          <path d="M6 6l12 12M18 6 6 18" />
+        </svg>
+      </button>
+    </div>
+  }
+
+  <section class="ledger" aria-label="Thống kê độc giả">
+    <div class="ledger-item">
+      <span class="ledger-label">Tổng độc giả</span>
+      <span class="ledger-value display">{{ readers.length }}</span>
+    </div>
+    <div class="ledger-item">
+      <span class="ledger-label">Thẻ đang hoạt động</span>
+      <span class="ledger-value display">{{ activeCount }}</span>
+    </div>
+    <div class="ledger-item">
+      <span class="ledger-label">Thẻ tạm khóa</span>
+      <span class="ledger-value display" [class.critical]="lockedCount > 0">{{ lockedCount }}</span>
+    </div>
+    <div class="ledger-item">
+      <span class="ledger-label">Phiếu đang mở</span>
+      <span class="ledger-value display">{{ openLoanCount }}</span>
+    </div>
+  </section>
+
+  <section class="panel">
+    <header class="panel-head">
+      <div>
+        <h2>Danh sách độc giả</h2>
+        <p>{{ filteredReaders.length }} kết quả{{ hasActiveFilter ? ' với bộ lọc hiện tại' : '' }}</p>
+      </div>
+      <span class="source-chip" [class.offline]="readerService.source() === 'local'" title="Nguồn dữ liệu đang sử dụng">
+        <i aria-hidden="true"></i>Nguồn dữ liệu: {{ sourceLabel }}
+      </span>
+    </header>
+
+    <div class="filters">
+      <label class="search-box">
+        <span class="visually-hidden">Tìm độc giả</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="6.5" />
+          <path d="m16 16 4 4" />
+        </svg>
+        <input
+          type="search"
+          placeholder="Tìm theo tên, email, số điện thoại hoặc mã thẻ"
+          [(ngModel)]="keyword"
+          (ngModelChange)="filterReaders()"
+        />
+      </label>
+
+      <select class="select" [(ngModel)]="selectedStatus" (ngModelChange)="filterReaders()" aria-label="Lọc theo trạng thái thẻ">
+        <option value="">Mọi trạng thái</option>
+        <option value="ACTIVE">Thẻ đang hoạt động</option>
+        <option value="LOCKED">Thẻ tạm khóa</option>
+      </select>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Mã thẻ</th>
+            <th>Độc giả</th>
+            <th>Điện thoại</th>
+            <th>Ngày tham gia</th>
+            <th class="num">Đang mượn</th>
+            <th>Trạng thái</th>
+            <th class="actions-col">Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (reader of paginatedReaders; track reader.readerId) {
+            <tr>
+              <td class="code">{{ reader.cardNumber }}</td>
+              <td class="cell-strong">
+                <b>{{ reader.name }}</b>
+                <small>{{ reader.email }}</small>
+              </td>
+              <td>{{ reader.phone || '—' }}</td>
+              <td>{{ formatDate(reader.joinedAt) }}</td>
+              <td class="num">{{ activeLoansOf(reader.readerId) }}</td>
+              <td>
+                <span
+                  class="state-chip"
+                  [class.out]="reader.status === 'LOCKED'"
+                  role="img"
+                  [attr.aria-label]="getStatusLabel(reader)"
+                  [attr.title]="getStatusLabel(reader)"
+                >
+                  @if (reader.status === 'ACTIVE') {
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="m5 12.5 4.2 4.2L19 7" />
+                    </svg>
+                  } @else {
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <rect x="5.5" y="10.5" width="13" height="9" rx="2" />
+                      <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" />
+                    </svg>
+                  }
+                </span>
+              </td>
+              <td>
+                <div class="row-actions">
+                  <button
+                    type="button"
+                    class="icon-btn"
+                    title="Xem chi tiết"
+                    [attr.aria-label]="'Xem chi tiết ' + reader.name"
+                    (click)="viewReader(reader)"
+                  >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
+                      <circle cx="12" cy="12" r="2.8" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    class="icon-btn"
+                    title="Sửa thẻ"
+                    [attr.aria-label]="'Sửa ' + reader.name"
+                    (click)="openEdit(reader)"
+                  >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M4 20h4.2L19.5 8.7a2 2 0 0 0-2.8-2.8L5.4 17.2 4 20Z" />
+                      <path d="m14.8 7.8 2.8 2.8" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    class="icon-btn danger"
+                    title="Xóa độc giả"
+                    [attr.aria-label]="'Xóa ' + reader.name"
+                    (click)="deleteReader(reader)"
+                  >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.8 12.2h9.4L17.5 7M10 11v5M14 11v5" />
+                    </svg>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="7" class="empty-state">
+                Không tìm thấy độc giả phù hợp. Hãy thử từ khóa khác hoặc bỏ bớt bộ lọc.
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if (filteredReaders.length > 0) {
+      <div class="pagination">
+        <span class="range">Hiển thị {{ rangeStart }}–{{ rangeEnd }} trong {{ filteredReaders.length }} độc giả</span>
+        <div class="pager">
+          <button type="button" (click)="changePage(currentPage - 1)" [disabled]="currentPage === 1" aria-label="Trang trước">‹</button>
+          @for (page of pages; track page) {
+            <button
+              type="button"
+              [class.active]="currentPage === page"
+              [attr.aria-current]="currentPage === page ? 'page' : null"
+              (click)="changePage(page)"
+            >
+              {{ page }}
+            </button>
+          }
+          <button type="button" (click)="changePage(currentPage + 1)" [disabled]="currentPage === totalPages" aria-label="Trang sau">›</button>
+        </div>
+      </div>
+    }
+  </section>
+
+  <!-- Reader detail -->
+  @if (selectedReader; as reader) {
+    <div class="dialog-overlay" (click)="closeDetail()">
+      <article class="dialog" role="dialog" aria-modal="true" aria-labelledby="reader-detail-title" (click)="$event.stopPropagation()">
+        <header class="dialog-head">
+          <div>
+            <span class="tag">{{ reader.cardNumber }}</span>
+            <h2 id="reader-detail-title" class="display">{{ reader.name }}</h2>
+            <p>{{ reader.email }}</p>
+          </div>
+          <button type="button" class="icon-btn" (click)="closeDetail()" aria-label="Đóng chi tiết">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+              <path d="M6 6l12 12M18 6 6 18" />
+            </svg>
+          </button>
+        </header>
+
+        <dl class="detail-grid">
+          <div><dt>Mã độc giả</dt><dd>#{{ reader.readerId }}</dd></div>
+          <div><dt>Điện thoại</dt><dd>{{ reader.phone || '—' }}</dd></div>
+          <div><dt>Ngày tham gia</dt><dd>{{ formatDate(reader.joinedAt) }}</dd></div>
+          <div><dt>Trạng thái thẻ</dt><dd>{{ getStatusLabel(reader) }}</dd></div>
+          <div><dt>Sách đang mượn</dt><dd>{{ activeLoansOf(reader.readerId) }} cuốn</dd></div>
+          <div><dt>Hạn mức</dt><dd>Tối đa 3 cuốn cùng lúc</dd></div>
+        </dl>
+
+        @if (reader.note) {
+          <p class="detail-desc">{{ reader.note }}</p>
+        }
+
+        <footer class="modal-actions">
+          <button type="button" class="btn btn-ghost" (click)="closeDetail(); openEdit(reader)">Sửa thẻ</button>
+          <button type="button" class="btn btn-primary" (click)="closeDetail()">Đóng</button>
+        </footer>
+      </article>
+    </div>
+  }
+
+  <!-- Add / edit reader -->
+  @if (creating) {
+    <div class="dialog-overlay" (click)="closeCreate()">
+      <article class="dialog" role="dialog" aria-modal="true" aria-labelledby="reader-form-title" (click)="$event.stopPropagation()">
+        <header class="dialog-head">
+          <div>
+            <h2 id="reader-form-title" class="display">{{ dialogTitle }}</h2>
+            <p>{{ dialogSubtitle }}</p>
+          </div>
+          <button type="button" class="icon-btn" (click)="closeCreate()" aria-label="Đóng biểu mẫu">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+              <path d="M6 6l12 12M18 6 6 18" />
+            </svg>
+          </button>
+        </header>
+
+        <form class="create-form" (ngSubmit)="submitReader()" novalidate>
+          <div class="field span-2">
+            <label for="reader-name">Họ và tên</label>
+            <input id="reader-name" name="name" class="input" [class.invalid]="errors.name" [(ngModel)]="draft.name" placeholder="Ví dụ: Nguyễn Minh Anh" required />
+            @if (errors.name) { <small class="field-error">{{ errors.name }}</small> }
+          </div>
+          <div class="field">
+            <label for="reader-email">Email</label>
+            <input id="reader-email" name="email" type="email" class="input" [class.invalid]="errors.email" [(ngModel)]="draft.email" placeholder="ban@email.com" required />
+            @if (errors.email) { <small class="field-error">{{ errors.email }}</small> }
+          </div>
+          <div class="field">
+            <label for="reader-phone">Số điện thoại</label>
+            <input id="reader-phone" name="phone" type="tel" class="input" [class.invalid]="errors.phone" [(ngModel)]="draft.phone" placeholder="0901234567" />
+            @if (errors.phone) { <small class="field-error">{{ errors.phone }}</small> }
+          </div>
+          <div class="field span-2">
+            <label for="reader-status">Trạng thái thẻ</label>
+            <select id="reader-status" name="status" class="select" [(ngModel)]="draft.status">
+              <option value="ACTIVE">Đang hoạt động — được phép mượn sách</option>
+              <option value="LOCKED">Tạm khóa — không được tạo phiếu mượn mới</option>
+            </select>
+          </div>
+          <div class="field span-2">
+            <label for="reader-note">Ghi chú</label>
+            <textarea id="reader-note" name="note" class="textarea" [(ngModel)]="draft.note" placeholder="Thông tin thêm về độc giả (không bắt buộc)"></textarea>
+          </div>
+
+          @if (formError) {
+            <p class="form-error span-2" role="alert">{{ formError }}</p>
+          }
+
+          <footer class="modal-actions span-2">
+            <button type="button" class="btn btn-ghost" (click)="closeCreate()" [disabled]="saving">Hủy</button>
+            <button type="submit" class="btn btn-primary" [disabled]="saving">
+              {{ saving ? 'Đang lưu…' : editingId === null ? 'Thêm độc giả' : 'Lưu thay đổi' }}
+            </button>
+          </footer>
+        </form>
+      </article>
+    </div>
+  }
+</section>

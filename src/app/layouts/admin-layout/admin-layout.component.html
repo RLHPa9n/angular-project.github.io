@@ -1,0 +1,22 @@
+<div class="shell">
+  <app-sidebar [class.open]="sidebarOpen()" (navigate)="closeSidebar()" />
+
+  @if (sidebarOpen()) {
+    <button class="scrim" type="button" aria-label="Đóng menu điều hướng" (click)="closeSidebar()"></button>
+  }
+
+  <div class="shell-main">
+    <app-header (toggleSidebar)="toggleSidebar()" />
+
+    <main class="shell-content">
+      <div class="page-container">
+        <router-outlet />
+      </div>
+    </main>
+
+    <footer class="shell-footer">
+      <span>© 2026 BookSpace — Hệ thống quản lý thư viện</span>
+      <span>Phiên bản học phần Web Front-end</span>
+    </footer>
+  </div>
+</div>

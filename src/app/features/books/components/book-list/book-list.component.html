@@ -1,0 +1,315 @@
+<section class="stack">
+  <header class="page-head">
+    <div>
+      <h1 class="display">Quản lý sách</h1>
+      <p class="lede">Theo dõi danh mục, số lượng và tình trạng từng đầu sách trong thư viện.</p>
+    </div>
+    <button class="btn btn-primary" type="button" (click)="openCreate()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+        <path d="M12 5v14M5 12h14" />
+      </svg>
+      Thêm sách
+    </button>
+  </header>
+
+  @if (notice) {
+    <div class="notice" role="alert">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="8.5" />
+        <path d="M12 8v5M12 16h.01" />
+      </svg>
+      <span class="d-flex align-items-center flex-grow-1">{{ notice }}</span>
+      <button type="button" class="icon-btn notice-close" (click)="dismissNotice()" aria-label="Đóng thông báo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+          <path d="M6 6l12 12M18 6 6 18" />
+        </svg>
+      </button>
+    </div>
+  }
+
+  <section class="ledger" aria-label="Thống kê kho sách">
+    <div class="ledger-item">
+      <span class="ledger-label">Tổng đầu sách</span>
+      <span class="ledger-value display">{{ books.length }}</span>
+    </div>
+    <div class="ledger-item">
+      <span class="ledger-label">Tổng số lượng</span>
+      <span class="ledger-value display">{{ totalQuantity }}</span>
+    </div>
+    <div class="ledger-item">
+      <span class="ledger-label">Sách có sẵn</span>
+      <span class="ledger-value display">{{ availableQuantity }}</span>
+    </div>
+    <div class="ledger-item">
+      <span class="ledger-label">Hết hàng</span>
+      <span class="ledger-value display" [class.critical]="outOfStockCount > 0">{{ outOfStockCount }}</span>
+    </div>
+  </section>
+
+  <section class="panel">
+    <header class="panel-head">
+      <div>
+        <h2>Danh sách sách</h2>
+        <p>{{ filteredBooks.length }} kết quả{{ hasActiveFilter ? ' với bộ lọc hiện tại' : '' }}</p>
+      </div>
+      <span class="source-chip" [class.offline]="bookService.source() === 'local'" title="Nguồn dữ liệu đang sử dụng">
+        <i aria-hidden="true"></i>Nguồn dữ liệu: {{ sourceLabel }}
+      </span>
+    </header>
+
+    <div class="filters">
+      <label class="search-box">
+        <span class="visually-hidden">Tìm sách</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="6.5" />
+          <path d="m16 16 4 4" />
+        </svg>
+        <input
+          type="search"
+          placeholder="Tìm theo tên sách, tác giả hoặc ISBN"
+          [(ngModel)]="keyword"
+          (ngModelChange)="filterBooks()"
+        />
+      </label>
+
+      <select class="select" [(ngModel)]="selectedCategory" (ngModelChange)="filterBooks()" aria-label="Lọc theo thể loại">
+        <option value="">Tất cả thể loại</option>
+        @for (category of categories; track category) {
+          <option [value]="category">{{ category }}</option>
+        }
+      </select>
+
+      <select class="select" [(ngModel)]="selectedStatus" (ngModelChange)="filterBooks()" aria-label="Lọc theo trạng thái">
+        <option value="">Mọi trạng thái</option>
+        <option value="AVAILABLE">Còn sách</option>
+        <option value="OUT_OF_STOCK">Hết sách</option>
+      </select>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Mã</th>
+            <th>Tên sách</th>
+            <th>Tác giả</th>
+            <th>Thể loại</th>
+            <th>Năm XB</th>
+            <th class="num">SL</th>
+            <th class="num">Có sẵn</th>
+            <th>Trạng thái</th>
+            <th class="actions-col">Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (book of paginatedBooks; track book.bookId) {
+            <tr>
+              <td class="code">#{{ book.bookId }}</td>
+              <td class="book-cell">
+                <span class="book-title">{{ book.title }}</span>
+                <small>ISBN {{ book.isbn }}</small>
+              </td>
+              <td>{{ book.author }}</td>
+              <td><span class="tag">{{ book.category }}</span></td>
+              <td>{{ book.publishYear }}</td>
+              <td class="num">{{ book.quantity }}</td>
+              <td class="num">{{ book.available }}</td>
+              <td>
+                <span
+                  class="state-chip"
+                  [class.out]="book.available === 0"
+                  role="img"
+                  [attr.aria-label]="getBookStatus(book)"
+                  [attr.title]="getBookStatus(book)"
+                >
+                  @if (book.available > 0) {
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="m5 12.5 4.2 4.2L19 7" />
+                    </svg>
+                  } @else {
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                      <path d="M7 7l10 10M17 7 7 17" />
+                    </svg>
+                  }
+                </span>
+              </td>
+              <td>
+                <div class="row-actions">
+                  <button
+                    type="button"
+                    class="icon-btn"
+                    title="Xem chi tiết"
+                    [attr.aria-label]="'Xem chi tiết ' + book.title"
+                    (click)="viewBook(book)"
+                  >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
+                      <circle cx="12" cy="12" r="2.8" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    class="icon-btn"
+                    title="Sửa sách"
+                    [attr.aria-label]="'Sửa ' + book.title"
+                    (click)="openEdit(book)"
+                  >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M4 20h4.2L19.5 8.7a2 2 0 0 0-2.8-2.8L5.4 17.2 4 20Z" />
+                      <path d="m14.8 7.8 2.8 2.8" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    class="icon-btn danger"
+                    title="Xóa sách"
+                    [attr.aria-label]="'Xóa ' + book.title"
+                    (click)="deleteBook(book)"
+                  >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.8 12.2h9.4L17.5 7M10 11v5M14 11v5" />
+                    </svg>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="9" class="empty-state">
+                Không tìm thấy sách phù hợp. Hãy thử từ khóa khác hoặc bỏ bớt bộ lọc.
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if (filteredBooks.length > 0) {
+      <div class="pagination">
+        <span class="range">Hiển thị {{ rangeStart }}–{{ rangeEnd }} trong {{ filteredBooks.length }} kết quả</span>
+        <div class="pager">
+          <button type="button" (click)="changePage(currentPage - 1)" [disabled]="currentPage === 1" aria-label="Trang trước">‹</button>
+          @for (page of pages; track page) {
+            <button
+              type="button"
+              [class.active]="currentPage === page"
+              [attr.aria-current]="currentPage === page ? 'page' : null"
+              (click)="changePage(page)"
+            >
+              {{ page }}
+            </button>
+          }
+          <button type="button" (click)="changePage(currentPage + 1)" [disabled]="currentPage === totalPages" aria-label="Trang sau">›</button>
+        </div>
+      </div>
+    }
+  </section>
+
+  <!-- Book detail -->
+  @if (selectedBook; as book) {
+    <div class="dialog-overlay" (click)="closeDetail()">
+      <article class="dialog" role="dialog" aria-modal="true" aria-labelledby="detail-title" (click)="$event.stopPropagation()">
+        <header class="dialog-head">
+          <div>
+            <span class="tag">{{ book.category }}</span>
+            <h2 id="detail-title" class="display">{{ book.title }}</h2>
+            <p>{{ book.author }}</p>
+          </div>
+          <button type="button" class="icon-btn" (click)="closeDetail()" aria-label="Đóng chi tiết">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+              <path d="M6 6l12 12M18 6 6 18" />
+            </svg>
+          </button>
+        </header>
+
+        <dl class="detail-grid">
+          <div><dt>Mã sách</dt><dd>#{{ book.bookId }}</dd></div>
+          <div><dt>ISBN</dt><dd>{{ book.isbn }}</dd></div>
+          <div><dt>Nhà xuất bản</dt><dd>{{ book.publisher }}</dd></div>
+          <div><dt>Năm xuất bản</dt><dd>{{ book.publishYear }}</dd></div>
+          <div><dt>Tổng số lượng</dt><dd>{{ book.quantity }}</dd></div>
+          <div><dt>Còn có thể mượn</dt><dd>{{ book.available }}</dd></div>
+        </dl>
+
+        @if (book.description) {
+          <p class="detail-desc">{{ book.description }}</p>
+        }
+
+        <footer class="modal-actions">
+          <button type="button" class="btn btn-ghost" (click)="closeDetail(); openEdit(book)">Sửa sách</button>
+          <button type="button" class="btn btn-primary" (click)="closeDetail()">Đóng</button>
+        </footer>
+      </article>
+    </div>
+  }
+
+  <!-- Add / edit book -->
+  @if (creating) {
+    <div class="dialog-overlay" (click)="closeCreate()">
+      <article class="dialog" role="dialog" aria-modal="true" aria-labelledby="create-title" (click)="$event.stopPropagation()">
+        <header class="dialog-head">
+          <div>
+            <h2 id="create-title" class="display">{{ dialogTitle }}</h2>
+            <p>{{ dialogSubtitle }}</p>
+          </div>
+          <button type="button" class="icon-btn" (click)="closeCreate()" aria-label="Đóng biểu mẫu">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+              <path d="M6 6l12 12M18 6 6 18" />
+            </svg>
+          </button>
+        </header>
+
+        <form class="create-form" (ngSubmit)="submitCreate()" novalidate>
+          <div class="field span-2">
+            <label for="book-title">Tên sách</label>
+            <input id="book-title" name="title" class="input" [class.invalid]="errors.title" [(ngModel)]="draft.title" placeholder="Ví dụ: Nhà giả kim" required />
+            @if (errors.title) { <small class="field-error">{{ errors.title }}</small> }
+          </div>
+          <div class="field">
+            <label for="book-author">Tác giả</label>
+            <input id="book-author" name="author" class="input" [class.invalid]="errors.author" [(ngModel)]="draft.author" placeholder="Paulo Coelho" required />
+            @if (errors.author) { <small class="field-error">{{ errors.author }}</small> }
+          </div>
+          <div class="field">
+            <label for="book-category">Thể loại</label>
+            <input id="book-category" name="category" class="input" [(ngModel)]="draft.category" placeholder="Tiểu thuyết" />
+          </div>
+          <div class="field">
+            <label for="book-isbn">ISBN</label>
+            <input id="book-isbn" name="isbn" class="input" [class.invalid]="errors.isbn" [(ngModel)]="draft.isbn" placeholder="978604..." />
+            @if (errors.isbn) { <small class="field-error">{{ errors.isbn }}</small> }
+          </div>
+          <div class="field">
+            <label for="book-publisher">Nhà xuất bản</label>
+            <input id="book-publisher" name="publisher" class="input" [(ngModel)]="draft.publisher" placeholder="NXB Văn Học" />
+          </div>
+          <div class="field">
+            <label for="book-year">Năm xuất bản</label>
+            <input id="book-year" name="publishYear" type="number" class="input" [class.invalid]="errors.publishYear" [(ngModel)]="draft.publishYear" min="1900" max="2100" />
+            @if (errors.publishYear) { <small class="field-error">{{ errors.publishYear }}</small> }
+          </div>
+          <div class="field">
+            <label for="book-quantity">Số lượng</label>
+            <input id="book-quantity" name="quantity" type="number" class="input" [class.invalid]="errors.quantity" [(ngModel)]="draft.quantity" min="1" />
+            @if (errors.quantity) { <small class="field-error">{{ errors.quantity }}</small> }
+          </div>
+          <div class="field span-2">
+            <label for="book-desc">Mô tả ngắn</label>
+            <textarea id="book-desc" name="description" class="textarea" [(ngModel)]="draft.description" placeholder="Vài dòng giới thiệu về cuốn sách"></textarea>
+          </div>
+
+          @if (formError) {
+            <p class="form-error span-2" role="alert">{{ formError }}</p>
+          }
+
+          <footer class="modal-actions span-2">
+            <button type="button" class="btn btn-ghost" (click)="closeCreate()" [disabled]="saving">Hủy</button>
+            <button type="submit" class="btn btn-primary" [disabled]="saving">
+              {{ saving ? 'Đang lưu…' : editingId === null ? 'Thêm vào kho' : 'Lưu thay đổi' }}
+            </button>
+          </footer>
+        </form>
+      </article>
+    </div>
+  }
+</section>

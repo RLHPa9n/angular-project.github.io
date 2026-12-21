@@ -1,0 +1,59 @@
+<header class="topbar">
+  <div class="topbar-left">
+    <button class="icon-btn menu-btn" type="button" (click)="toggleSidebar.emit()" aria-label="Mở menu điều hướng">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+        <path d="M4 7h16M4 12h16M4 17h10" />
+      </svg>
+    </button>
+    <nav class="crumbs" aria-label="Breadcrumb">
+      <span class="crumb-root">BookSpace</span>
+      <span class="crumb-sep" aria-hidden="true">/</span>
+      <span class="crumb-current" aria-current="page">{{ pageTitle() }}</span>
+    </nav>
+  </div>
+
+  <form class="search" role="search" (submit)="$event.preventDefault(); submitSearch(searchInput.value)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="m16 16 4 4" />
+    </svg>
+    <input
+      #searchInput
+      type="search"
+      placeholder="Tìm sách theo tên, tác giả, ISBN"
+      aria-label="Tìm sách trong thư viện"
+    />
+  </form>
+
+  <div class="account">
+    <button
+      class="account-btn"
+      type="button"
+      (click)="toggleMenu($event)"
+      [attr.aria-expanded]="menuOpen()"
+      aria-haspopup="menu"
+      aria-label="Mở menu tài khoản"
+    >
+      <span class="avatar" aria-hidden="true">{{ initials }}</span>
+      <span class="who">
+        <strong>{{ displayName }}</strong>
+        <small>{{ roleLabel }}</small>
+      </span>
+      <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m6 9 6 6 6-6" />
+      </svg>
+    </button>
+
+    @if (menuOpen()) {
+      <div class="menu-backdrop" (click)="closeMenu()"></div>
+      <div class="menu" role="menu" aria-label="Tài khoản">
+        <div class="menu-head">
+          <strong>{{ displayName }}</strong>
+          <span>{{ user()?.email }}</span>
+        </div>
+        <a routerLink="/admin/accounts" role="menuitem" (click)="closeMenu()">Tài khoản của tôi</a>
+        <button type="button" role="menuitem" class="danger" (click)="logout()">Đăng xuất</button>
+      </div>
+    }
+  </div>
+</header>

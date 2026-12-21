@@ -1,0 +1,67 @@
+<section class="stack">
+  <header class="page-head">
+    <div>
+      <h1 class="display">Tài khoản của tôi</h1>
+      <p class="lede">Thông tin phiên đăng nhập hiện tại và phương thức xác thực đang sử dụng.</p>
+    </div>
+  </header>
+
+  <section class="panel">
+    <div class="profile-head">
+      <span class="avatar-xl" aria-hidden="true">{{ initials }}</span>
+      <div>
+        <h2 class="display">{{ displayName }}</h2>
+        <p>{{ user?.email || 'Chưa có email' }}</p>
+      </div>
+      <span class="tag">{{ roleLabel }}</span>
+    </div>
+
+    <dl class="detail-grid profile-grid">
+      <div>
+        <dt>Email đăng nhập</dt>
+        <dd>{{ user?.email || '—' }}</dd>
+      </div>
+      <div>
+        <dt>Vai trò</dt>
+        <dd>{{ roleLabel }}</dd>
+      </div>
+      <div>
+        <dt>Phương thức đăng nhập</dt>
+        <dd>{{ providerLabel }}</dd>
+      </div>
+      <div>
+        <dt>Nền tảng xác thực</dt>
+        <dd>{{ platformLabel }}</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="panel">
+    <header class="panel-head">
+      <div>
+        <h2>Tạo và quản lý tài khoản</h2>
+        <p>Quy trình cấp tài khoản cho thủ thư và độc giả</p>
+      </div>
+    </header>
+    <ul class="policy-list">
+      <li>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m5 12.5 4.2 4.2L19 7" />
+        </svg>
+        <span>Tài khoản mới được tạo ở trang <strong>Đăng ký</strong> với kiểm tra họ tên, định dạng email và mật khẩu tối thiểu 6 ký tự.</span>
+      </li>
+      <li>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m5 12.5 4.2 4.2L19 7" />
+        </svg>
+        <span>Khi cấu hình Firebase, tài khoản được tạo trực tiếp trên <strong>Firebase Authentication</strong> và hỗ trợ đăng nhập bằng Google.</span>
+      </li>
+      <li>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m5 12.5 4.2 4.2L19 7" />
+        </svg>
+        <span>Dùng nút <strong>Đăng xuất</strong> ở thanh điều hướng để kết thúc phiên và quay lại trang đăng nhập.</span>
+      </li>
+    </ul>
+  </section>
+</section>
