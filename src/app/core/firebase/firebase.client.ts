@@ -12,8 +12,11 @@ export function getFirebaseApp(): FirebaseApp {
   return getApps().length ? getApp() : initializeApp(environment.firebase);
 }
 
-/** Cấu hình Firestore có sẵn sàng không (cần projectId + apiKey) */
+/**
+ * Firestore chỉ dùng khi bật rõ ràng bằng environment.useFirestore.
+ * Mặc định tắt để dữ liệu thư viện đi qua NodeJS API (nơi kiểm tra đăng nhập/quyền ở máy chủ).
+ */
 export function isFirestoreConfigured(): boolean {
   const cfg = environment.firebase;
-  return !!(cfg.apiKey && cfg.projectId);
+  return environment.useFirestore === true && !!(cfg.apiKey && cfg.projectId);
 }

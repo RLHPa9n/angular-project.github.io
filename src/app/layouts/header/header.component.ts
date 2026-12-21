@@ -2,7 +2,7 @@ import { Component, DestroyRef, HostListener, inject, output, signal } from '@an
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
-import { AuthService, DemoUser } from '../../core/services/auth.service';
+import { AuthService } from '../../core/services/auth.service';
 
 @Component({
   selector: 'app-header',
@@ -16,10 +16,12 @@ export class HeaderComponent {
 
   readonly menuOpen = signal(false);
   readonly pageTitle = signal('Tổng quan');
-  readonly user = signal<DemoUser | null>(null);
+
+  readonly auth = inject(AuthService);
+  /** Hồ sơ người dùng lấy trực tiếp từ AuthService (tự cập nhật khi phiên thay đổi) */
+  readonly user = this.auth.userSignal;
 
   private readonly router = inject(Router);
-  private readonly auth = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly titles: Record<string, string> = {
@@ -27,11 +29,12 @@ export class HeaderComponent {
     '/admin/books': 'Quản lý sách',
     '/admin/readers': 'Quản lý độc giả',
     '/admin/borrowings': 'Quản lý mượn trả',
-    '/admin/accounts': 'Tài khoản của tôi'
+    '/admin/accounts': 'Quản lý tài khoản',
+    '/admin/accounts/profile': 'Tài khoản của tôi',
+    '/admin/profile': 'Tài khoản của tôi'
   };
 
   constructor() {
-    this.user.set(this.auth.currentUser);
     this.syncTitle(this.router.url);
 
     this.router.events
@@ -43,7 +46,7 @@ export class HeaderComponent {
   }
 
   get displayName(): string {
-    const name = this.user()?.name?.trim() || 'Quản trị viên';
+    const name = this.user()?.name?.trim() || 'Người dùng';
     return name.charAt(0).toUpperCase() + name.slice(1);
   }
 
@@ -54,7 +57,7 @@ export class HeaderComponent {
   }
 
   get roleLabel(): string {
-    return this.user()?.role === 'READER' ? 'Độc giả' : 'Quản trị viên';
+    return this.user()?.role === 'ADMIN' ? 'Quản trị viên' : 'Độc giả';
   }
 
   private syncTitle(url: string): void {
@@ -72,11 +75,10 @@ export class HeaderComponent {
     this.menuOpen.set(false);
   }
 
-  logout(): void {
-    void this.auth.logout();
+  async logout(): Promise<void> {
     this.menuOpen.set(false);
-    this.user.set(null);
-    this.router.navigate(['/auth/login']);
+    await this.auth.logout();
+    await this.router.navigate(['/auth/login']);
   }
 
   /** Đưa từ khóa tìm kiếm trên thanh tiêu đề sang trang Quản lý sách */

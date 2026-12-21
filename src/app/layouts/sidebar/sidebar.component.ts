@@ -12,12 +12,12 @@ import { AuthService } from '../../core/services/auth.service';
 export class SidebarComponent {
   navigate = output<void>();
 
-  private auth = inject(AuthService);
-  private router = inject(Router);
+  readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
 
-  logout(): void {
-    void this.auth.logout();
+  async logout(): Promise<void> {
     this.navigate.emit();
-    this.router.navigate(['/auth/login']);
+    await this.auth.logout();
+    await this.router.navigate(['/auth/login']);
   }
 }

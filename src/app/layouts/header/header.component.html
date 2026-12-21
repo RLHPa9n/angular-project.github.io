@@ -51,7 +51,10 @@
           <strong>{{ displayName }}</strong>
           <span>{{ user()?.email }}</span>
         </div>
-        <a routerLink="/admin/accounts" role="menuitem" (click)="closeMenu()">Tài khoản của tôi</a>
+        <a routerLink="/admin/accounts/profile" role="menuitem" (click)="closeMenu()">Tài khoản của tôi</a>
+        @if (auth.isAdmin) {
+          <a routerLink="/admin/accounts" role="menuitem" (click)="closeMenu()">Quản lý tài khoản</a>
+        }
         <button type="button" role="menuitem" class="danger" (click)="logout()">Đăng xuất</button>
       </div>
     }

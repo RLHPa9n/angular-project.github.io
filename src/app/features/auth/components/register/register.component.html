@@ -1,8 +1,23 @@
 <div class="auth-card">
   <p class="kicker">Bắt đầu cùng BookSpace</p>
-  <h2 class="display">Tạo tài khoản</h2>
-  <p class="desc">Một vài thông tin cơ bản để bắt đầu hành trình đọc và quản lý thư viện.</p>
+  <h2 class="display">{{ success ? 'Đã gửi yêu cầu' : 'Tạo tài khoản' }}</h2>
+  <p class="desc">
+    @if (success) {
+      {{ successMessage }}
+    } @else {
+      Một vài thông tin cơ bản để bắt đầu hành trình đọc và quản lý thư viện.
+    }
+  </p>
 
+  @if (success) {
+    <p class="form-success" role="status">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m5 12.5 4.2 4.2L19 7" />
+      </svg>
+      <span>{{ email }} — trạng thái: chờ quản trị viên phê duyệt.</span>
+    </p>
+    <a class="btn btn-primary submit" routerLink="/auth/login">Về trang đăng nhập</a>
+  } @else {
   <form (ngSubmit)="submit()" novalidate>
     <div class="field">
       <label for="name">Họ và tên</label>
@@ -84,4 +99,5 @@
   </button>
 
   <p class="switch-auth">Đã có tài khoản? <a routerLink="/auth/login">Đăng nhập</a></p>
+  }
 </div>

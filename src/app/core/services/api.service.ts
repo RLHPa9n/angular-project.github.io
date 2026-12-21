@@ -1,20 +1,28 @@
 import { Injectable } from '@angular/core';
 import { environment } from '../../../environments/environment';
+import { clearSession, notifySessionExpired, readToken } from '../auth/session.storage';
 
 export class ApiError extends Error {
   readonly status: number;
+  /** Mã lỗi nghiệp vụ do máy chủ trả về (vd: INVALID_CREDENTIALS, ACCOUNT_PENDING...) */
+  readonly code: string | null;
 
-  constructor(message: string, status = 0) {
+  constructor(message: string, status = 0, code: string | null = null) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.code = code;
   }
 }
 
+/** Các endpoint công khai: không gắn token và không kích hoạt xử lý hết phiên khi trả 401 */
+const PUBLIC_PATHS = ['/test', '/auth/login', '/auth/register', '/auth/google'];
+
 /**
  * Cầu nối tới NodeJS/Express API (server/).
- * Khi environment.apiUrl để trống (GitHub Pages) hoặc server không chạy,
- * các service sẽ tự chuyển sang chế độ lưu cục bộ trong trình duyệt.
+ * - Tự gắn Authorization: Bearer <token> cho các endpoint cần đăng nhập.
+ * - Nhận 401 khi đã gửi token => phiên hết hạn/bị thu hồi: xóa phiên cục bộ và phát sự kiện để đưa về trang đăng nhập.
+ * - Các service dữ liệu (sách/độc giả/mượn trả) tự chuyển sang chế độ lưu cục bộ khi API không chạy.
  */
 @Injectable({
   providedIn: 'root'
@@ -54,6 +62,10 @@ export class ApiService {
     return this.request<T>(path, { method: 'PUT', body: JSON.stringify(body) });
   }
 
+  patch<T>(path: string, body: unknown): Promise<T> {
+    return this.request<T>(path, { method: 'PATCH', body: JSON.stringify(body) });
+  }
+
   delete<T>(path: string): Promise<T> {
     return this.request<T>(path, { method: 'DELETE' });
   }
@@ -71,19 +83,36 @@ export class ApiService {
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
 
+    const isPublic = PUBLIC_PATHS.some((publicPath) => path === publicPath || path.startsWith(`${publicPath}?`));
+    const token = isPublic ? null : readToken();
+
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      ...((init.headers as Record<string, string> | undefined) ?? {})
+    };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+
     try {
       const response = await fetch(`${this.baseUrl}${path}`, {
         ...init,
-        headers: { 'Content-Type': 'application/json', ...(init.headers ?? {}) },
+        headers,
         signal: controller?.signal
       });
 
       const payload = (await response.json().catch(() => null)) as
-        | { success?: boolean; data?: T; message?: string }
+        | { success?: boolean; data?: T; message?: string; code?: string }
         | null;
 
       if (!response.ok || !payload || payload.success === false) {
-        throw new ApiError(payload?.message ?? `Yêu cầu thất bại (HTTP ${response.status}).`, response.status);
+        const code = payload?.code ?? null;
+
+        // Token đã gửi lên nhưng bị từ chối => phiên không còn hợp lệ
+        if (response.status === 401 && token) {
+          clearSession();
+          notifySessionExpired(code);
+        }
+
+        throw new ApiError(payload?.message ?? `Yêu cầu thất bại (HTTP ${response.status}).`, response.status, code);
       }
 
       return payload.data as T;

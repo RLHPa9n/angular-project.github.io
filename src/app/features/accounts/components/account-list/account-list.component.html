@@ -1,0 +1,182 @@
+<section class="stack">
+  <header class="page-head">
+    <div>
+      <h1 class="display">Quản lý tài khoản</h1>
+      <p class="lede">Phê duyệt, từ chối hoặc khóa tài khoản truy cập hệ thống. Chỉ tài khoản đã được duyệt mới sử dụng được các chức năng thư viện.</p>
+    </div>
+    <button class="btn btn-ghost" type="button" (click)="load()" [disabled]="loading || busyId !== null">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M20 11a8 8 0 1 0-2.3 5.7" />
+        <path d="M20 5v6h-6" />
+      </svg>
+      Tải lại
+    </button>
+  </header>
+
+  @if (error) {
+    <div class="notice" role="alert">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="8.5" />
+        <path d="M12 8v5M12 16h.01" />
+      </svg>
+      <span class="d-flex align-items-center flex-grow-1">{{ error }}</span>
+      <button type="button" class="icon-btn notice-close" (click)="dismissError()" aria-label="Đóng thông báo lỗi">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+          <path d="M6 6l12 12M18 6 6 18" />
+        </svg>
+      </button>
+    </div>
+  }
+
+  @if (notice) {
+    <div class="notice notice-ok" role="status">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m5 12.5 4.2 4.2L19 7" />
+      </svg>
+      <span class="d-flex align-items-center flex-grow-1">{{ notice }}</span>
+      <button type="button" class="icon-btn notice-close" (click)="dismissNotice()" aria-label="Đóng thông báo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+          <path d="M6 6l12 12M18 6 6 18" />
+        </svg>
+      </button>
+    </div>
+  }
+
+  <section class="ledger" aria-label="Thống kê tài khoản">
+    <div class="ledger-item">
+      <span class="ledger-label">Tổng tài khoản</span>
+      <span class="ledger-value display">{{ accounts.length }}</span>
+    </div>
+    <div class="ledger-item">
+      <span class="ledger-label">Chờ phê duyệt</span>
+      <span class="ledger-value display" [class.critical]="pendingCount > 0">{{ pendingCount }}</span>
+    </div>
+    <div class="ledger-item">
+      <span class="ledger-label">Đã duyệt</span>
+      <span class="ledger-value display">{{ approvedCount }}</span>
+    </div>
+    <div class="ledger-item">
+      <span class="ledger-label">Từ chối / Đã khóa</span>
+      <span class="ledger-value display">{{ blockedCount }}</span>
+    </div>
+  </section>
+
+  <section class="panel">
+    <header class="panel-head">
+      <div>
+        <h2>Danh sách tài khoản</h2>
+        <p>{{ loading ? 'Đang tải dữ liệu…' : accounts.length + ' tài khoản trên máy chủ' }}</p>
+      </div>
+      <span class="source-chip" title="Nguồn dữ liệu đang sử dụng"><i aria-hidden="true"></i>Nguồn dữ liệu: NodeJS API</span>
+    </header>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Người dùng</th>
+            <th>Vai trò</th>
+            <th>Phương thức</th>
+            <th>Trạng thái</th>
+            <th class="actions-col">Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (loading) {
+            <tr>
+              <td colspan="5" class="empty-state">Đang tải danh sách tài khoản…</td>
+            </tr>
+          } @else {
+            @for (account of accounts; track account.userId) {
+              <tr>
+                <td class="cell-strong">
+                  <b>{{ account.name }}@if (isSelf(account)) { <span class="tag self-tag">Bạn</span> }</b>
+                  <small>{{ account.email }}</small>
+                </td>
+                <td>
+                  <span class="tag">{{ account.role === 'ADMIN' ? 'Quản trị viên' : 'Độc giả' }}</span>
+                </td>
+                <td>{{ providerLabel(account) }}</td>
+                <td>
+                  <span
+                    class="state-chip"
+                    [class.warn]="account.status === 'PENDING'"
+                    [class.out]="account.status === 'REJECTED'"
+                    [class.neutral]="account.status === 'DISABLED'"
+                    role="img"
+                    [attr.aria-label]="'Trạng thái: ' + statusLabels[account.status]"
+                    [attr.title]="statusLabels[account.status]"
+                  >
+                    @switch (account.status) {
+                      @case ('APPROVED') {
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="m5 12.5 4.2 4.2L19 7" />
+                        </svg>
+                      }
+                      @case ('PENDING') {
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <circle cx="12" cy="12" r="8.5" />
+                          <path d="M12 7.5V12l3 2" />
+                        </svg>
+                      }
+                      @case ('REJECTED') {
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
+                          <path d="M7 7l10 10M17 7 7 17" />
+                        </svg>
+                      }
+                      @default {
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <rect x="5.5" y="10.5" width="13" height="9" rx="2" />
+                          <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" />
+                        </svg>
+                      }
+                    }
+                  </span>
+                </td>
+                <td>
+                  <div class="row-actions">
+                    @if (isSelf(account)) {
+                      <span class="row-note">Không thể tự đổi</span>
+                    } @else {
+                      @if (account.status === 'PENDING') {
+                        <button type="button" class="btn btn-primary btn-sm" [disabled]="busyId !== null" (click)="updateStatus(account, 'APPROVED')">
+                          Duyệt
+                        </button>
+                        <button type="button" class="btn btn-ghost btn-sm btn-danger" [disabled]="busyId !== null" (click)="updateStatus(account, 'REJECTED')">
+                          Từ chối
+                        </button>
+                      } @else if (account.status === 'APPROVED') {
+                        <button type="button" class="btn btn-ghost btn-sm" [disabled]="busyId !== null" (click)="updateStatus(account, 'DISABLED')">
+                          Khóa
+                        </button>
+                      } @else if (account.status === 'REJECTED') {
+                        <button type="button" class="btn btn-ghost btn-sm" [disabled]="busyId !== null" (click)="updateStatus(account, 'APPROVED')">
+                          Duyệt lại
+                        </button>
+                      } @else {
+                        <button type="button" class="btn btn-ghost btn-sm" [disabled]="busyId !== null" (click)="updateStatus(account, 'APPROVED')">
+                          Kích hoạt lại
+                        </button>
+                      }
+                    }
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5" class="empty-state">Chưa có tài khoản nào trên máy chủ.</td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <div class="legend" aria-hidden="true">
+      <span><i></i>Đã duyệt</span>
+      <span><i class="lg-warn"></i>Chờ duyệt</span>
+      <span><i class="lg-danger"></i>Bị từ chối</span>
+      <span><i class="lg-neutral"></i>Đã khóa</span>
+    </div>
+  </section>
+</section>

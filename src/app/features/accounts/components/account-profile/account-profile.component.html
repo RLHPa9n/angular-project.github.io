@@ -4,7 +4,22 @@
       <h1 class="display">Tài khoản của tôi</h1>
       <p class="lede">Thông tin phiên đăng nhập hiện tại và phương thức xác thực đang sử dụng.</p>
     </div>
+    @if (auth.isAdmin) {
+      <a class="btn btn-ghost" routerLink="/admin/accounts">Quản lý tài khoản</a>
+    }
   </header>
+
+  @if (denied) {
+    <div class="notice" role="alert">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="8.5" />
+        <path d="M12 8v5M12 16h.01" />
+      </svg>
+      <span class="d-flex align-items-center flex-grow-1">
+        Bạn không có quyền truy cập trang quản trị. Tài khoản hiện tại có vai trò <strong>{{ roleLabel }}</strong>.
+      </span>
+    </div>
+  }
 
   <section class="panel">
     <div class="profile-head">
@@ -30,6 +45,24 @@
         <dd>{{ providerLabel }}</dd>
       </div>
       <div>
+        <dt>Trạng thái tài khoản</dt>
+        <dd>
+          <span class="state-chip profile-chip" [class.warn]="user?.status === 'PENDING'" [class.out]="user?.status === 'REJECTED'" [class.neutral]="user?.status === 'DISABLED'" role="img" [attr.aria-label]="statusLabel" [attr.title]="statusLabel">
+            @if (user?.status === 'APPROVED') {
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m5 12.5 4.2 4.2L19 7" />
+              </svg>
+            } @else {
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="8.5" />
+                <path d="M12 7.5V12l3 2" />
+              </svg>
+            }
+          </span>
+          <span class="profile-status-text">{{ statusLabel }}</span>
+        </dd>
+      </div>
+      <div>
         <dt>Nền tảng xác thực</dt>
         <dd>{{ platformLabel }}</dd>
       </div>
@@ -39,8 +72,8 @@
   <section class="panel">
     <header class="panel-head">
       <div>
-        <h2>Tạo và quản lý tài khoản</h2>
-        <p>Quy trình cấp tài khoản cho thủ thư và độc giả</p>
+        <h2>Cơ chế xác thực &amp; phê duyệt</h2>
+        <p>Quy trình cấp quyền truy cập cho thủ thư và độc giả</p>
       </div>
     </header>
     <ul class="policy-list">
@@ -48,19 +81,19 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="m5 12.5 4.2 4.2L19 7" />
         </svg>
-        <span>Tài khoản mới được tạo ở trang <strong>Đăng ký</strong> với kiểm tra họ tên, định dạng email và mật khẩu tối thiểu 6 ký tự.</span>
+        <span>Tài khoản đăng ký bằng email &amp; mật khẩu được lưu trên máy chủ với mật khẩu băm bcrypt và bắt đầu ở trạng thái <strong>chờ phê duyệt</strong>.</span>
       </li>
       <li>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="m5 12.5 4.2 4.2L19 7" />
         </svg>
-        <span>Khi cấu hình Firebase, tài khoản được tạo trực tiếp trên <strong>Firebase Authentication</strong> và hỗ trợ đăng nhập bằng Google.</span>
+        <span>Đăng nhập Google được máy chủ xác minh bằng Firebase Admin SDK; tài khoản Google mới cũng phải chờ quản trị viên phê duyệt.</span>
       </li>
       <li>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="m5 12.5 4.2 4.2L19 7" />
         </svg>
-        <span>Dùng nút <strong>Đăng xuất</strong> ở thanh điều hướng để kết thúc phiên và quay lại trang đăng nhập.</span>
+        <span>Chỉ quản trị viên đã được duyệt mới có thể duyệt, từ chối hoặc khóa tài khoản tại mục <strong>Quản lý tài khoản</strong>.</span>
       </li>
     </ul>
   </section>

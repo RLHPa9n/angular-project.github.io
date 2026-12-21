@@ -1,7 +1,17 @@
-import { ChangeDetectorRef, Component, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../../core/services/auth.service';
+
+/** Thông điệp hiển thị khi quay lại trang đăng nhập từ guard / xử lý phiên hết hạn */
+const REASON_MESSAGES: Record<string, string> = {
+  expired: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+  pending: 'Tài khoản của bạn đang chờ quản trị viên phê duyệt.',
+  rejected: 'Yêu cầu truy cập đã bị quản trị viên từ chối.',
+  disabled: 'Tài khoản đã bị vô hiệu hóa. Vui lòng liên hệ quản trị viên.',
+  offline: 'Không kết nối được máy chủ xác thực. Hãy chắc chắn NodeJS API (server/) đang chạy rồi thử lại.',
+  forbidden: 'Bạn không có quyền truy cập trang quản trị.'
+};
 
 @Component({
   selector: 'app-login',
@@ -10,9 +20,10 @@ import { AuthService } from '../../../../core/services/auth.service';
   templateUrl: './login.component.html',
   styleUrl: './login.component.css'
 })
-export class LoginComponent {
+export class LoginComponent implements OnInit {
   readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly cdr = inject(ChangeDetectorRef);
 
   email = '';
@@ -23,6 +34,13 @@ export class LoginComponent {
 
   get busy(): boolean {
     return this.loading || this.googleLoading;
+  }
+
+  ngOnInit(): void {
+    const reason = this.route.snapshot.queryParamMap.get('reason');
+    if (reason && REASON_MESSAGES[reason]) {
+      this.error = REASON_MESSAGES[reason];
+    }
   }
 
   async submit(): Promise<void> {
@@ -44,11 +62,11 @@ export class LoginComponent {
     this.cdr.markForCheck();
 
     if (!result.ok) {
-      this.error = result.error ?? 'Đăng nhập thất bại.';
+      this.error = result.error ?? 'Email hoặc mật khẩu không đúng.';
       return;
     }
 
-    await this.router.navigate(['/admin/dashboard']);
+    await this.navigateAfterLogin();
   }
 
   async loginWithGoogle(): Promise<void> {
@@ -63,6 +81,19 @@ export class LoginComponent {
       return;
     }
 
-    await this.router.navigate(['/admin/dashboard']);
+    await this.navigateAfterLogin();
+  }
+
+  /** Chỉ quay lại đường dẫn nội bộ trong /admin sau khi đăng nhập thành công */
+  private async navigateAfterLogin(): Promise<void> {
+    const redirect = this.route.snapshot.queryParamMap.get('redirect');
+    const target = redirect && redirect.startsWith('/admin') ? redirect : null;
+
+    if (target) {
+      await this.router.navigateByUrl(target);
+      return;
+    }
+
+    await this.router.navigate([this.auth.isAdmin ? '/admin/dashboard' : '/admin/profile']);
   }
 }

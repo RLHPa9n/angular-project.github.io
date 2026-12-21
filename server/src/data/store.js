@@ -1,6 +1,9 @@
 // Kho dữ liệu trong bộ nhớ cho NodeJS API (demo).
 // Dữ liệu mẫu giống hệt seed của phía Angular để hai bên đồng bộ khi khởi động.
 
+const bcrypt = require('bcryptjs');
+const { bcryptRounds } = require('../config/auth.config');
+
 function pad(value) {
   return String(value).padStart(2, '0');
 }
@@ -31,7 +34,8 @@ function nextId(list, key) {
 const store = {
   books: [],
   readers: [],
-  borrowings: []
+  borrowings: [],
+  users: []
 };
 
 function seedBooks() {
@@ -253,10 +257,46 @@ function seedBorrowings() {
   );
 }
 
+/**
+ * Tài khoản mẫu cho hệ thống xác thực.
+ * - Mật khẩu chỉ lưu dạng băm bcrypt (không bao giờ lưu/ghi log mật khẩu gốc).
+ * - Tài khoản Google không có mật khẩu cục bộ (passwordHash = null): danh tính do Firebase xác thực,
+ *   còn quyền truy cập do trạng thái phê duyệt bên dưới quyết định.
+ * - Mật khẩu mẫu chỉ dùng cho môi trường phát triển/demo, xem README để biết danh sách đăng nhập thử.
+ */
+function seedUsers() {
+  const now = new Date().toISOString();
+  const rows = [
+    // [name, email, password, role, status, provider, note]
+    ['Quản trị viên', 'admin@bookspace.vn', 'Admin@123', 'ADMIN', 'APPROVED', 'password', 'Tài khoản quản trị mẫu.'],
+    ['Độc giả mẫu', 'reader@bookspace.vn', 'Reader@123', 'READER', 'APPROVED', 'password', 'Độc giả đã được duyệt.'],
+    ['Người dùng chờ duyệt', 'pending@bookspace.vn', 'Pending@123', 'READER', 'PENDING', 'password', 'Đang chờ quản trị viên phê duyệt.'],
+    ['Người dùng bị từ chối', 'rejected@bookspace.vn', 'Rejected@123', 'READER', 'REJECTED', 'password', 'Yêu cầu truy cập bị từ chối.'],
+    ['Người dùng bị khóa', 'disabled@bookspace.vn', 'Disabled@123', 'READER', 'DISABLED', 'password', 'Tài khoản đã bị vô hiệu hóa.'],
+    ['Minh Khôi', 'minhkhoi.google@gmail.com', null, 'READER', 'APPROVED', 'google', 'Tài khoản Google đã được duyệt.'],
+    ['Google Pending', 'google.pending@gmail.com', null, 'READER', 'PENDING', 'google', 'Tài khoản Google chờ duyệt.'],
+    ['Google Rejected', 'google.rejected@gmail.com', null, 'READER', 'REJECTED', 'google', 'Tài khoản Google bị từ chối.']
+  ];
+
+  return rows.map(([name, email, password, role, status, provider, note], index) => ({
+    userId: index + 1,
+    name,
+    email,
+    passwordHash: password ? bcrypt.hashSync(password, bcryptRounds) : null,
+    role,
+    status,
+    provider,
+    createdAt: now,
+    lastLoginAt: null,
+    note
+  }));
+}
+
 function seed() {
   store.books = seedBooks();
   store.readers = seedReaders();
   store.borrowings = seedBorrowings();
+  store.users = seedUsers();
 }
 
 seed();

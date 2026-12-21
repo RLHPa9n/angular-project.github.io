@@ -23,6 +23,10 @@ export class RegisterComponent {
   loading = false;
   googleLoading = false;
 
+  /** Đăng ký xong: tài khoản ở trạng thái chờ duyệt nên chưa vào được hệ thống */
+  success = false;
+  successMessage = '';
+
   get busy(): boolean {
     return this.loading || this.googleLoading;
   }
@@ -63,9 +67,15 @@ export class RegisterComponent {
       return;
     }
 
-    await this.router.navigate(['/admin/dashboard']);
+    this.success = true;
+    this.successMessage =
+      'Tài khoản đã được tạo và đang chờ quản trị viên phê duyệt. Bạn có thể đăng nhập ngay khi tài khoản được duyệt.';
+    this.password = '';
+    this.confirmPassword = '';
+    this.cdr.markForCheck();
   }
 
+  /** Đăng ký/đăng nhập bằng Google đi qua cùng luồng phê duyệt của máy chủ */
   async registerWithGoogle(): Promise<void> {
     this.error = '';
     this.googleLoading = true;
@@ -78,6 +88,7 @@ export class RegisterComponent {
       return;
     }
 
-    await this.router.navigate(['/admin/dashboard']);
+    // Chỉ tới đây khi tài khoản Google đã được quản trị viên phê duyệt từ trước
+    await this.router.navigate([this.auth.isAdmin ? '/admin/dashboard' : '/admin/profile']);
   }
 }

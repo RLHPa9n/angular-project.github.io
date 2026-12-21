@@ -73,3 +73,13 @@
     margin-left: 0;
   }
 }
+
+.profile-chip {
+  vertical-align: middle;
+}
+
+.profile-status-text {
+  margin-left: 8px;
+  color: var(--ink-soft);
+  font-size: 12.5px;
+}
