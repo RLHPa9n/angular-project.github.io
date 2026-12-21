@@ -6,7 +6,6 @@ const corsOptions = require("./src/config/cors.config");
 const routes = require("./src/routes");
 const notFound = require("./src/middlewares/not-found.middleware");
 const errorHandler = require("./src/middlewares/error.middleware");
-const { usesEphemeralSecret, tokenTtlSeconds } = require("./src/config/auth.config");
 const { isFirebaseAdminConfigured } = require("./src/config/firebase-admin");
 
 const app = express();
@@ -28,16 +27,12 @@ const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
   console.log(`Server running at http://localhost:${PORT}`);
   console.log(`API endpoints: http://localhost:${PORT}/api/auth | /api/accounts | /api/books | /api/readers | /api/borrowings`);
+  console.log(`CORS allowed origins: ${corsOptions.allowedOrigins.join(", ") || "(none)"}`);
   console.log(
-    `Auth: token TTL ${tokenTtlSeconds}s, secret ${
-      usesEphemeralSecret ? "TẠM THỜI (đặt AUTH_TOKEN_SECRET trong .env để phiên không mất khi restart)" : "lấy từ AUTH_TOKEN_SECRET"
-    }`
-  );
-  console.log(
-    `Google login: ${
+    `Firebase Admin: ${
       isFirebaseAdminConfigured()
-        ? "Firebase Admin đã cấu hình (xác thực ID token ở máy chủ)"
-        : "CHƯA cấu hình Firebase Admin — đăng nhập Google sẽ bị từ chối cho tới khi thêm FIREBASE_* vào .env"
+        ? "đã cấu hình (xác thực Firebase ID Token bằng Firebase Admin SDK)"
+        : "CHƯA cấu hình — đăng nhập sẽ bị từ chối cho tới khi thêm FIREBASE_SERVICE_ACCOUNT_PATH hoặc FIREBASE_* vào .env"
     }`
   );
 });

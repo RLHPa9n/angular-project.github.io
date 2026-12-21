@@ -1,7 +1,6 @@
 const bcrypt = require('bcryptjs');
 const AppError = require('../../utils/app-error');
 const { store, nextId } = require('../../data/store');
-const { signToken } = require('../../utils/token');
 const { bcryptRounds } = require('../../config/auth.config');
 const firebaseAdmin = require('../../config/firebase-admin');
 
@@ -60,10 +59,14 @@ function assertAccountActive(user) {
   throw new AppError(403, ACCOUNT_MESSAGES[statusKey], null, code);
 }
 
-function issueSession(user) {
+/**
+ * Cấp Firebase custom token sau khi máy chủ đã xác thực mật khẩu bcrypt và trạng thái duyệt.
+ * Frontend đổi custom token này thành Firebase ID Token và dùng ID Token trong Authorization header.
+ */
+async function issueFirebaseLogin(user) {
   user.lastLoginAt = new Date().toISOString();
-  const { token, expiresAt } = signToken(user.userId);
-  return { token, expiresAt, user: publicUser(user) };
+  const customToken = await firebaseAdmin.createFirebaseCustomToken(user.userId);
+  return { customToken, user: publicUser(user) };
 }
 
 /** Đăng nhập bằng email + mật khẩu: băm so khớp bcrypt, sau đó mới kiểm tra trạng thái duyệt */
@@ -82,7 +85,7 @@ async function login({ email, password }) {
   }
 
   assertAccountActive(user);
-  return issueSession(user);
+  return issueFirebaseLogin(user);
 }
 
 /**
@@ -114,20 +117,41 @@ async function register({ name, email, password }) {
 }
 
 /**
- * Đăng nhập bằng Google:
- * 1) Xác minh Google ID token thật bằng Firebase Admin SDK (không tin dữ liệu client gửi).
- * 2) Tra cứu trạng thái phê duyệt lưu ở máy chủ; tài khoản lạ được tạo ở trạng thái PENDING (không bao giờ tự duyệt).
- * 3) Chỉ tài khoản APPROVED mới nhận được phiên đăng nhập.
+ * Ánh xạ danh tính Firebase đã được xác minh (bằng Admin SDK) về hồ sơ trong kho dữ liệu máy chủ.
+ * - Token nội bộ (custom token): UID có tiền tố bookspace-local-<userId>.
+ * - Token Google: tra theo email đã được Firebase xác thực.
+ * Không bao giờ tin userId/email/role/status do client tự gửi trong body hay header.
  */
-async function loginWithGoogle({ idToken }) {
-  const identity = await firebaseAdmin.verifyFirebaseIdToken(idToken);
+function resolveUserFromFirebase(identity) {
+  if (!identity || typeof identity.uid !== 'string') return null;
+
+  const localUserId = firebaseAdmin.parseLocalUserId(identity.uid);
+  if (localUserId !== null) {
+    return findById(localUserId) || null;
+  }
+
   const email = normalizeEmail(identity.email);
+  if (!email) return null;
+  return findByEmail(email) || null;
+}
+
+/**
+ * Đăng nhập bằng Google:
+ * 1) Danh tính Google đã được middleware xác minh bằng Firebase Admin SDK từ Authorization header.
+ * 2) Tra cứu trạng thái phê duyệt lưu ở máy chủ; tài khoản lạ được tạo ở trạng thái PENDING (không bao giờ tự duyệt).
+ * 3) Chỉ tài khoản APPROVED mới được vào hệ thống (frontend vẫn giữ Firebase ID Token để gọi API).
+ */
+async function loginWithGoogle(identity) {
+  const email = normalizeEmail(identity && identity.email);
+  if (!email) {
+    throw new AppError(401, 'Tài khoản Google không cung cấp email hợp lệ.', null, 'INVALID_TOKEN');
+  }
 
   let user = findByEmail(email);
   if (!user) {
     user = {
       userId: nextId(store.users, 'userId'),
-      name: identity.name || email.split('@')[0],
+      name: (identity && identity.name) || email.split('@')[0],
       email,
       passwordHash: null,
       role: 'READER',
@@ -141,7 +165,8 @@ async function loginWithGoogle({ idToken }) {
   }
 
   assertAccountActive(user);
-  return issueSession(user);
+  user.lastLoginAt = new Date().toISOString();
+  return { user: publicUser(user) };
 }
 
 /** Lấy hồ sơ mới nhất từ kho dữ liệu (trạng thái/vai trò có thể đã thay đổi sau khi cấp token) */
@@ -158,6 +183,7 @@ module.exports = {
   login,
   register,
   loginWithGoogle,
+  resolveUserFromFirebase,
   getProfile,
   assertAccountActive,
   publicUser,

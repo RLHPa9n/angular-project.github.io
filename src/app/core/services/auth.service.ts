@@ -23,9 +23,10 @@ const AUTH_MESSAGES = {
   FORBIDDEN: 'Bạn không có quyền thực hiện chức năng này.',
   EMAIL_IN_USE: 'Email này đã được đăng ký. Vui lòng đăng nhập hoặc dùng email khác.',
   SELF_STATUS_CHANGE: 'Bạn không thể tự thay đổi trạng thái tài khoản của chính mình.',
-  FIREBASE_NOT_CONFIGURED: 'Máy chủ chưa được cấu hình Firebase Admin để xác thực đăng nhập Google.',
+  FIREBASE_NOT_CONFIGURED: 'Máy chủ chưa được cấu hình Firebase Admin để xác thực tài khoản.',
+  FIREBASE_SESSION_FAILED: 'Máy chủ chưa thể khởi tạo hoặc thu hồi phiên xác thực Firebase. Vui lòng thử lại.',
   FIREBASE_WEB_NOT_CONFIGURED:
-    'Đăng nhập Google chưa được bật: thiếu cấu hình Firebase Web trong src/environments/environment.ts (xem README).',
+    'Đăng nhập chưa được bật: thiếu cấu hình Firebase Web trong src/environments/environment.ts (xem README).',
   API_UNREACHABLE: 'Không kết nối được máy chủ xác thực. Hãy chắc chắn NodeJS API (server/) đang chạy rồi thử lại.'
 } as const;
 
@@ -39,7 +40,7 @@ export class AuthService {
   private readonly sessionSignal = signal<AuthSession | null>(null);
   private validation?: Promise<SessionCheck>;
   private validating = false;
-  private validatedToken: string | null = null;
+  private validated = false;
   private expiredAtLoad = false;
 
   /** Hồ sơ người dùng hiện tại (dạng signal để giao diện tự cập nhật) */
@@ -77,21 +78,68 @@ export class AuthService {
     return this.api.configured;
   }
 
-  /** Đăng nhập bằng email + mật khẩu qua NodeJS API (mật khẩu được băm bcrypt và so khớp ở máy chủ) */
+  /**
+   * Đăng nhập bằng email + mật khẩu:
+   * 1) NodeJS API xác thực email/mật khẩu bcrypt và trạng thái duyệt (kho dữ liệu máy chủ).
+   * 2) Máy chủ cấp Firebase custom token; frontend đổi sang Firebase ID Token bằng Firebase SDK.
+   * 3) Gọi /auth/me bằng Firebase ID Token để xác nhận máy chủ xác minh được token trước khi lưu phiên.
+   */
   async login(email: string, password: string): Promise<AuthResult> {
+    if (!this.firebaseEnabled) {
+      return { ok: false, code: 'FIREBASE_WEB_NOT_CONFIGURED', error: AUTH_MESSAGES.FIREBASE_WEB_NOT_CONFIGURED };
+    }
+    if (!this.api.configured) {
+      return { ok: false, code: 'API_UNREACHABLE', error: AUTH_MESSAGES.API_UNREACHABLE };
+    }
+
+    let firebaseAuth: import('firebase/auth').Auth | null = null;
+    let signedInToFirebase = false;
+
     try {
-      const session = await this.api.post<AuthSession>('/auth/login', { email, password });
-      this.store(session);
-      return { ok: true, user: session.user };
+      const data = await this.api.post<{ customToken: string; user: AuthUser }>('/auth/login', { email, password });
+      if (!data || typeof data.customToken !== 'string' || !data.customToken) {
+        throw new ApiError('Máy chủ không trả về mã xác thực Firebase hợp lệ.', 500, 'FIREBASE_SESSION_FAILED');
+      }
+
+      const { getAuth, signInWithCustomToken } = await import('firebase/auth');
+      firebaseAuth = getAuth(getFirebaseApp());
+      const credential = await signInWithCustomToken(firebaseAuth, data.customToken);
+      signedInToFirebase = true;
+      const idToken = await credential.user.getIdToken(true);
+      if (!idToken) {
+        throw new ApiError('Không lấy được Firebase ID Token.', 401, 'INVALID_TOKEN');
+      }
+
+      const me = await this.api.get<{ user: AuthUser }>('/auth/me');
+      const user = me.user;
+      this.store({ user }, true);
+      return { ok: true, user };
     } catch (error) {
-      return this.failure(error, 'Đăng nhập thất bại. Vui lòng thử lại.');
+      if (signedInToFirebase && firebaseAuth) {
+        try {
+          const { signOut } = await import('firebase/auth');
+          await signOut(firebaseAuth);
+        } catch {
+          // Bỏ qua: phiên Firebase đã đóng hoặc không tồn tại
+        }
+      }
+
+      if (error instanceof ApiError) {
+        return this.failure(error, 'Đăng nhập thất bại. Vui lòng thử lại.');
+      }
+      const code = (error as { code?: string } | null)?.code ?? '';
+      if (code.startsWith('auth/')) {
+        return { ok: false, code, error: this.firebaseErrorMessage(error) };
+      }
+      return { ok: false, error: 'Đăng nhập thất bại. Vui lòng thử lại.' };
     }
   }
 
   /**
    * Đăng nhập bằng Google:
-   * Firebase xác thực danh tính -> gửi ID token lên máy chủ -> máy chủ xác minh bằng Firebase Admin SDK
-   * và tự kiểm tra trạng thái phê duyệt. Frontend không quyết định quyền truy cập.
+   * Firebase xác thực danh tính -> lấy Firebase ID Token -> gửi trong Authorization header tới /auth/google
+   * -> máy chủ xác minh bằng Firebase Admin SDK và tự kiểm tra trạng thái phê duyệt.
+   * Frontend không quyết định quyền truy cập.
    */
   async loginWithGoogle(): Promise<AuthResult> {
     if (!this.firebaseEnabled) {
@@ -108,11 +156,11 @@ export class AuthService {
       firebaseAuth = getAuth(getFirebaseApp());
 
       const credential = await signInWithPopup(firebaseAuth, new GoogleAuthProvider());
-      const idToken = await credential.user.getIdToken();
-      const session = await this.api.post<AuthSession>('/auth/google', { idToken });
+      await credential.user.getIdToken(true);
+      const data = await this.api.post<{ user: AuthUser }>('/auth/google', {});
 
-      this.store(session);
-      return { ok: true, user: session.user };
+      this.store({ user: data.user }, true);
+      return { ok: true, user: data.user };
     } catch (error) {
       // Chưa được máy chủ cho phép vào hệ thống => không giữ lại phiên Firebase trên trình duyệt
       if (firebaseAuth) {
@@ -171,11 +219,10 @@ export class AuthService {
   }
 
   /**
-   * Xác minh phiên hiện tại với máy chủ (gọi GET /auth/me).
+   * Xác minh phiên hiện tại với máy chủ (gọi GET /auth/me bằng Firebase ID Token hiện tại).
    * - Không có phiên => anonymous (hoặc expired nếu phiên lưu trước đó đã hết hạn).
    * - Máy chủ từ chối (401/403) => xóa phiên, trả về expired/invalid kèm mã lỗi.
    * - Không kết nối được máy chủ => offline (không cho vào trang được bảo vệ).
-   * Kết quả hợp lệ được ghi nhớ cho tới khi token thay đổi.
    */
   async ensureSession(): Promise<SessionCheck> {
     const session = this.sessionSignal();
@@ -183,7 +230,7 @@ export class AuthService {
       return { state: this.expiredAtLoad ? 'expired' : 'anonymous' };
     }
 
-    if (this.validatedToken === session.token) {
+    if (this.validated) {
       return { state: 'valid' };
     }
 
@@ -205,7 +252,8 @@ export class AuthService {
 
     try {
       const data = await this.api.get<{ user: AuthUser }>('/auth/me');
-      this.store({ ...session, user: data.user });
+      if (this.sessionSignal() !== session) return null;
+      this.store({ user: data.user }, true);
       return data.user;
     } catch {
       return null;
@@ -217,7 +265,10 @@ export class AuthService {
 
     try {
       const data = await this.api.get<{ user: AuthUser }>('/auth/me');
-      this.store({ ...session, user: data.user });
+      if (this.sessionSignal() !== session) {
+        return { state: 'expired' };
+      }
+      this.store({ user: data.user }, true);
       return { state: 'valid' };
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
@@ -245,11 +296,11 @@ export class AuthService {
     void this.router.navigate(['/auth/login'], { queryParams: { reason: 'expired' } });
   }
 
-  private store(session: AuthSession): void {
+  private store(session: AuthSession, validated: boolean): void {
     writeSession(session);
     this.sessionSignal.set(session);
     this.expiredAtLoad = false;
-    this.validatedToken = session.token;
+    this.validated = validated;
     this.validation = undefined;
   }
 
@@ -257,7 +308,7 @@ export class AuthService {
     clearSession();
     this.sessionSignal.set(null);
     this.validation = undefined;
-    this.validatedToken = null;
+    this.validated = false;
   }
 
   private failure(error: unknown, fallback: string): AuthResult {
@@ -289,16 +340,18 @@ export class AuthService {
     const messages: Record<string, string> = {
       'auth/invalid-credential': 'Email hoặc mật khẩu không đúng.',
       'auth/invalid-email': 'Email không đúng định dạng.',
+      'auth/invalid-custom-token': 'Máy chủ đã cấp mã xác thực Firebase không hợp lệ.',
+      'auth/custom-token-mismatch': 'Mã xác thực Firebase không thuộc dự án hiện tại.',
       'auth/popup-closed-by-user': 'Bạn đã đóng cửa sổ đăng nhập Google.',
       'auth/cancelled-popup-request': 'Bạn đã đóng cửa sổ đăng nhập Google.',
       'auth/popup-blocked': 'Trình duyệt đã chặn cửa sổ đăng nhập Google. Hãy cho phép popup và thử lại.',
       'auth/operation-not-allowed':
-        'Đăng nhập Google chưa được bật trong Firebase Console (Authentication > Sign-in method > Google).',
+        'Phương thức đăng nhập này chưa được bật trong Firebase Console (Authentication > Sign-in method).',
       'auth/configuration-not-found':
-        'Firebase Authentication chưa được thiết lập cho dự án librarysystem-5b00c. Hãy bật Authentication và nhà cung cấp Google trong Firebase Console.',
+        'Firebase Authentication chưa được thiết lập cho dự án librarysystem-5b00c. Hãy bật Authentication và nhà cung cấp đăng nhập trong Firebase Console.',
       'auth/unauthorized-domain': 'Tên miền hiện tại chưa có trong Authorized domains của Firebase.',
       'auth/network-request-failed': 'Không kết nối được máy chủ xác thực. Kiểm tra mạng và thử lại.'
     };
-    return messages[code] ?? 'Không thể xác thực với Google lúc này. Vui lòng thử lại.';
+    return messages[code] ?? 'Không thể xác thực với Firebase lúc này. Vui lòng thử lại.';
   }
 }

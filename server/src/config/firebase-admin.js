@@ -3,14 +3,18 @@ const path = require('path');
 const AppError = require('../utils/app-error');
 
 /**
- * Khởi tạo Firebase Admin theo nhu cầu (lazy) để xác thực Google ID token ở máy chủ.
+ * Firebase Admin SDK dùng để xác thực Firebase ID Token ở máy chủ.
  * Thứ tự ưu tiên cấu hình (xem server/.env.example):
  *   1) FIREBASE_PROJECT_ID + FIREBASE_CLIENT_EMAIL + FIREBASE_PRIVATE_KEY
  *   2) FIREBASE_SERVICE_ACCOUNT_PATH trỏ tới tệp JSON service account
  *      (mặc định cục bộ: ../firebase-keys/library-service-account.json cạnh thư mục dự án)
  *   3) GOOGLE_APPLICATION_CREDENTIALS trỏ tới tệp JSON service account (Application Default Credentials)
- * Không có thông tin xác thực => tính năng đăng nhập Google bị từ chối (503), không bỏ qua kiểm tra.
+ * Không có thông tin xác thực => các luồng cần Firebase bị từ chối (503), không bỏ qua kiểm tra.
  */
+
+// Tiền tố UID cho tài khoản nội bộ (email/mật khẩu) đăng nhập qua Firebase custom token.
+// Token Google thật có UID do Firebase/Google sinh nên không bao giờ bắt đầu bằng tiền tố này.
+const LOCAL_UID_PREFIX = 'bookspace-local-';
 
 let adminAuth = null;
 
@@ -88,7 +92,7 @@ function getAdminAuth() {
   if (!serviceAccount && !hasApplicationDefault) {
     throw new AppError(
       503,
-      'Máy chủ chưa được cấu hình Firebase Admin để xác thực đăng nhập Google.',
+      'Máy chủ chưa được cấu hình Firebase Admin để xác thực tài khoản.',
       null,
       'FIREBASE_NOT_CONFIGURED'
     );
@@ -115,7 +119,7 @@ function getAdminAuth() {
     console.error('[auth] Không khởi tạo được Firebase Admin:', error && error.code ? error.code : 'lỗi không xác định');
     throw new AppError(
       503,
-      'Máy chủ chưa được cấu hình Firebase Admin để xác thực đăng nhập Google.',
+      'Máy chủ chưa được cấu hình Firebase Admin để xác thực tài khoản.',
       null,
       'FIREBASE_NOT_CONFIGURED'
     );
@@ -123,23 +127,36 @@ function getAdminAuth() {
 }
 
 /**
- * Xác minh Google ID token thật bằng Firebase Admin SDK.
+ * Xác minh Firebase ID Token thật bằng Firebase Admin SDK.
+ * checkRevoked = true để token của phiên đã đăng xuất (revokeRefreshTokens) bị từ chối ngay.
  * Trả về { uid, email, name } đã được Firebase xác thực.
  */
 async function verifyFirebaseIdToken(idToken) {
+  if (typeof idToken !== 'string' || !idToken.trim() || idToken.length > 4096) {
+    throw new AppError(401, 'Token xác thực không hợp lệ hoặc đã hết hạn.', null, 'INVALID_TOKEN');
+  }
+
   const auth = getAdminAuth();
 
   let decoded;
   try {
-    decoded = await auth.verifyIdToken(idToken, true);
-  } catch {
-    throw new AppError(401, 'Token Google không hợp lệ hoặc đã hết hạn.', null, 'INVALID_TOKEN');
+    decoded = await auth.verifyIdToken(idToken.trim(), true);
+  } catch (error) {
+    const code = error && error.code;
+    if (code === 'auth/id-token-expired') {
+      throw new AppError(401, 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.', null, 'TOKEN_EXPIRED');
+    }
+    if (code === 'auth/id-token-revoked' || code === 'auth/user-token-expired' || code === 'auth/user-disabled') {
+      throw new AppError(401, 'Phiên đăng nhập đã được đăng xuất. Vui lòng đăng nhập lại.', null, 'TOKEN_REVOKED');
+    }
+    throw new AppError(401, 'Token xác thực không hợp lệ hoặc đã hết hạn.', null, 'INVALID_TOKEN');
+  }
+
+  if (!decoded || typeof decoded.uid !== 'string' || !decoded.uid) {
+    throw new AppError(401, 'Token xác thực không hợp lệ hoặc đã hết hạn.', null, 'INVALID_TOKEN');
   }
 
   const email = typeof decoded.email === 'string' ? decoded.email.trim().toLowerCase() : '';
-  if (!email) {
-    throw new AppError(401, 'Tài khoản Google không cung cấp email hợp lệ.', null, 'INVALID_TOKEN');
-  }
 
   return {
     uid: decoded.uid,
@@ -148,7 +165,46 @@ async function verifyFirebaseIdToken(idToken) {
   };
 }
 
+/** UID Firebase cố định cho tài khoản nội bộ; chỉ dùng để ánh xạ token về hồ sơ trong kho dữ liệu */
+function localUidFor(userId) {
+  return `${LOCAL_UID_PREFIX}${Number(userId)}`;
+}
+
+/** Đọc userId từ UID nội bộ; trả về null nếu không phải UID nội bộ hợp lệ */
+function parseLocalUserId(uid) {
+  if (typeof uid !== 'string' || !uid.startsWith(LOCAL_UID_PREFIX)) return null;
+  const raw = uid.slice(LOCAL_UID_PREFIX.length);
+  if (!/^[1-9]\d*$/.test(raw)) return null;
+  return Number(raw);
+}
+
+/** Cấp Firebase custom token cho tài khoản đã được máy chủ xác thực mật khẩu + trạng thái duyệt */
+async function createFirebaseCustomToken(userId) {
+  const auth = getAdminAuth();
+  try {
+    return await auth.createCustomToken(localUidFor(userId));
+  } catch (error) {
+    console.error('[auth] Không tạo được Firebase custom token:', error && error.code ? error.code : 'lỗi không xác định');
+    throw new AppError(503, 'Máy chủ chưa thể khởi tạo phiên xác thực Firebase.', null, 'FIREBASE_SESSION_FAILED');
+  }
+}
+
+/** Thu hồi refresh token của một Firebase UID (dùng khi đăng xuất) */
+async function revokeFirebaseTokens(uid) {
+  const auth = getAdminAuth();
+  try {
+    await auth.revokeRefreshTokens(uid);
+  } catch (error) {
+    console.error('[auth] Không thu hồi được phiên Firebase:', error && error.code ? error.code : 'lỗi không xác định');
+    throw new AppError(503, 'Không thể thu hồi phiên xác thực Firebase.', null, 'FIREBASE_SESSION_FAILED');
+  }
+}
+
 module.exports = {
   isFirebaseAdminConfigured,
-  verifyFirebaseIdToken
+  verifyFirebaseIdToken,
+  createFirebaseCustomToken,
+  revokeFirebaseTokens,
+  parseLocalUserId,
+  localUidFor
 };

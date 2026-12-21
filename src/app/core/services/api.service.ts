@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { environment } from '../../../environments/environment';
-import { clearSession, notifySessionExpired, readToken } from '../auth/session.storage';
+import { clearSession, notifySessionExpired } from '../auth/session.storage';
+import { getFirebaseIdToken } from '../firebase/firebase.client';
 
 export class ApiError extends Error {
   readonly status: number;
@@ -15,13 +16,25 @@ export class ApiError extends Error {
   }
 }
 
-/** Các endpoint công khai: không gắn token và không kích hoạt xử lý hết phiên khi trả 401 */
-const PUBLIC_PATHS = ['/test', '/auth/login', '/auth/register', '/auth/google'];
+/** Các endpoint chưa cần/không dùng Firebase ID Token */
+const NO_AUTH_PATHS = ['/test', '/auth/login', '/auth/register'];
+
+/**
+ * Các endpoint không kích hoạt điều hướng "hết phiên" khi trả 401:
+ * login/register trả 401 khi sai mật khẩu; /auth/google xử lý đăng xuất Firebase trong AuthService.
+ */
+const SILENT_401_PATHS = ['/test', '/auth/login', '/auth/register', '/auth/google'];
+
+function matchesPath(path: string, paths: string[]): boolean {
+  return paths.some((candidate) => path === candidate || path.startsWith(`${candidate}?`));
+}
 
 /**
  * Cầu nối tới NodeJS/Express API (server/).
- * - Tự gắn Authorization: Bearer <token> cho các endpoint cần đăng nhập.
- * - Nhận 401 khi đã gửi token => phiên hết hạn/bị thu hồi: xóa phiên cục bộ và phát sự kiện để đưa về trang đăng nhập.
+ * - Luôn lấy Firebase ID Token hợp lệ từ Firebase SDK và gắn Authorization: Bearer <idToken>
+ *   cho các endpoint cần xác thực.
+ * - Nhận 401 khi đã gửi token => Firebase ID Token bị từ chối/hết hạn/bị thu hồi:
+ *   xóa phiên cục bộ và phát sự kiện để đưa về trang đăng nhập.
  * - Các service dữ liệu (sách/độc giả/mượn trả) tự chuyển sang chế độ lưu cục bộ khi API không chạy.
  */
 @Injectable({
@@ -42,7 +55,7 @@ export class ApiService {
     }
 
     if (!this.probePromise) {
-      this.probePromise = this.raw<unknown>('/test', { method: 'GET' }, 1200)
+      this.probePromise = this.raw<unknown>('/test', { method: 'GET' }, 1200, null, true)
         .then(() => true)
         .catch(() => false);
     }
@@ -71,20 +84,38 @@ export class ApiService {
   }
 
   private async request<T>(path: string, init: RequestInit): Promise<T> {
+    const silent401 = matchesPath(path, SILENT_401_PATHS);
+    const needsAuthToken = !matchesPath(path, NO_AUTH_PATHS);
+    let token: string | null = null;
+
+    if (needsAuthToken) {
+      token = await getFirebaseIdToken();
+      if (!token) {
+        if (!silent401) {
+          clearSession();
+          notifySessionExpired('AUTH_REQUIRED');
+        }
+        throw new ApiError('Bạn cần đăng nhập để tiếp tục.', 401, 'AUTH_REQUIRED');
+      }
+    }
+
     try {
-      return await this.raw<T>(path, init, 5000);
+      return await this.raw<T>(path, init, 5000, token, silent401);
     } catch (error) {
       if (error instanceof ApiError) throw error;
       throw new ApiError('Không kết nối được tới máy chủ NodeJS.', 0);
     }
   }
 
-  private async raw<T>(path: string, init: RequestInit, timeoutMs: number): Promise<T> {
+  private async raw<T>(
+    path: string,
+    init: RequestInit,
+    timeoutMs: number,
+    token: string | null,
+    silent401: boolean
+  ): Promise<T> {
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
-
-    const isPublic = PUBLIC_PATHS.some((publicPath) => path === publicPath || path.startsWith(`${publicPath}?`));
-    const token = isPublic ? null : readToken();
 
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
@@ -107,7 +138,7 @@ export class ApiService {
         const code = payload?.code ?? null;
 
         // Token đã gửi lên nhưng bị từ chối => phiên không còn hợp lệ
-        if (response.status === 401 && token) {
+        if (response.status === 401 && token && !silent401) {
           clearSession();
           notifySessionExpired(code);
         }

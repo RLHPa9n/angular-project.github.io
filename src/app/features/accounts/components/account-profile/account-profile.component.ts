@@ -56,6 +56,6 @@ export class AccountProfileComponent {
   }
 
   get platformLabel(): string {
-    return 'NodeJS/Express API — xác thực và phân quyền phía máy chủ';
+    return 'NodeJS/Express API + Firebase ID Token — xác thực và phân quyền phía máy chủ';
   }
 }

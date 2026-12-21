@@ -17,10 +17,12 @@ export interface AuthUser {
   note?: string;
 }
 
-/** Phiên đăng nhập do máy chủ cấp sau khi xác thực thành công */
+/**
+ * Phiên đăng nhập phía client: chỉ lưu hồ sơ hiển thị để biết đã đăng nhập.
+ * Không lưu token trong localStorage — mỗi request lấy Firebase ID Token mới từ Firebase SDK
+ * và máy chủ luôn xác minh token đó bằng Firebase Admin SDK.
+ */
 export interface AuthSession {
-  token: string;
-  expiresAt: string;
   user: AuthUser;
 }
 

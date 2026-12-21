@@ -1,4 +1,4 @@
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+﻿const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function str(value) {
   return typeof value === 'string' ? value.trim() : '';
@@ -43,15 +43,4 @@ function validateRegister(body) {
   return { value: { name, email, password }, errors };
 }
 
-/** Kiểm tra dữ liệu đăng nhập Google (chỉ nhận Firebase ID token do client gửi lên) */
-function validateGoogle(body) {
-  const errors = [];
-  const idToken = typeof body.idToken === 'string' ? body.idToken.trim() : '';
-
-  if (!idToken) errors.push({ field: 'idToken', message: 'Thiếu mã xác thực Google.' });
-  else if (idToken.length > 4096) errors.push({ field: 'idToken', message: 'Mã xác thực Google không hợp lệ.' });
-
-  return { value: { idToken }, errors };
-}
-
-module.exports = { validateLogin, validateRegister, validateGoogle };
+module.exports = { validateLogin, validateRegister };
