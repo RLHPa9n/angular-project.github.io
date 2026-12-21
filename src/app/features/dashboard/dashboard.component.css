@@ -218,6 +218,21 @@
   color: var(--line-strong);
 }
 
+/* Legend + action in the recent-transactions header */
+.recent-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px 18px;
+}
+
+.recent-legend {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
 /* Table */
 .text-link {
   display: inline-flex;

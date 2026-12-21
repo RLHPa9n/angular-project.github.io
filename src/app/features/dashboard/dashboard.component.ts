@@ -31,8 +31,10 @@ interface RecentRow {
   book: string;
   date: string;
   due: string;
-  status: string;
-  tone: 'ok' | 'danger' | 'neutral';
+  /** Trạng thái hiển thị bằng biểu tượng + màu (không dùng chữ) */
+  status: BorrowingStatus;
+  /** Nhãn trợ năng cho biểu tượng trạng thái */
+  label: string;
 }
 
 const WEEKDAY_FULL: Record<string, string> = {
@@ -169,8 +171,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
         book: item.bookTitle,
         date: formatDate(item.borrowedAt),
         due: formatDate(item.dueAt),
-        status: status === 'RETURNED' ? 'Đã trả' : status === 'OVERDUE' ? 'Quá hạn' : 'Đang mượn',
-        tone: status === 'RETURNED' ? 'neutral' : status === 'OVERDUE' ? 'danger' : 'ok'
+        status,
+        label: status === 'RETURNED' ? 'Đã trả' : status === 'OVERDUE' ? 'Quá hạn' : 'Đang mượn'
       };
     });
   }

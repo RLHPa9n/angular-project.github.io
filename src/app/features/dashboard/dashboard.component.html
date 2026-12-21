@@ -111,12 +111,19 @@
         <h2>Giao dịch gần đây</h2>
         <p>Những phiếu mượn trả mới nhất</p>
       </div>
-      <a class="text-link" routerLink="/admin/borrowings">
-        Xem tất cả
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M5 12h14M13 6l6 6-6 6" />
-        </svg>
-      </a>
+      <div class="recent-tools">
+        <div class="legend recent-legend" aria-label="Chú giải trạng thái phiếu mượn">
+          <span><i aria-hidden="true"></i>Đang mượn</span>
+          <span><i class="lg-warn" aria-hidden="true"></i>Quá hạn</span>
+          <span><i class="lg-neutral" aria-hidden="true"></i>Đã trả</span>
+        </div>
+        <a class="text-link" routerLink="/admin/borrowings">
+          Xem tất cả
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 12h14M13 6l6 6-6 6" />
+          </svg>
+        </a>
+      </div>
     </header>
 
     <div class="table-wrap">
@@ -138,8 +145,33 @@
               <td>{{ item.date }}</td>
               <td>{{ item.due }}</td>
               <td>
-                <span class="status" [class.danger]="item.tone === 'danger'" [class.neutral]="item.tone === 'neutral'">
-                  <i aria-hidden="true"></i>{{ item.status }}
+                <span
+                  class="state-chip"
+                  [class.warn]="item.status === 'OVERDUE'"
+                  [class.neutral]="item.status === 'RETURNED'"
+                  role="img"
+                  [attr.aria-label]="item.label"
+                  [attr.title]="item.label"
+                >
+                  @switch (item.status) {
+                    @case ('RETURNED') {
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="m5 12.5 4.2 4.2L19 7" />
+                      </svg>
+                    }
+                    @case ('OVERDUE') {
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="8.5" />
+                        <path d="M12 7.5V12l3 1.8" />
+                      </svg>
+                    }
+                    @default {
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M4 5.5h6.5A2.5 2.5 0 0 1 13 8v10.5a2 2 0 0 0-2-1.7H4Z" />
+                        <path d="M20 5.5h-6.5A2.5 2.5 0 0 0 11 8v10.5a2 2 0 0 1 2-1.7h7Z" />
+                      </svg>
+                    }
+                  }
                 </span>
               </td>
             </tr>
